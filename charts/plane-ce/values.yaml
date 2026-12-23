@@ -1,4 +1,4 @@
-planeVersion: v1.5.1
+planeVersion: v1.0.0
 
 # When `helm upgrade` restarts pods. Each workload carries checksum/config, a hash of the config
 # this chart renders for it, so changing the image tag, the pod spec or that config restarts it and
@@ -152,7 +152,7 @@ web:
   cpuLimit: 500m
   cpuRequest: 50m
   memoryRequest: 50Mi
-  image: artifacts.plane.so/makeplane/plane-frontend
+  image: ghcr.io/start-codex/plane-frontend
   pullPolicy: Always
   assign_cluster_ip: false
   labels: {}
@@ -167,7 +167,7 @@ space:
   cpuLimit: 500m
   cpuRequest: 50m
   memoryRequest: 50Mi
-  image: artifacts.plane.so/makeplane/plane-space
+  image: ghcr.io/start-codex/plane-space
   pullPolicy: Always
   assign_cluster_ip: false
   labels: {}
@@ -182,7 +182,7 @@ admin:
   cpuLimit: 500m
   cpuRequest: 50m
   memoryRequest: 50Mi
-  image: artifacts.plane.so/makeplane/plane-admin
+  image: ghcr.io/start-codex/plane-admin
   pullPolicy: Always
   assign_cluster_ip: false
   labels: {}
@@ -197,7 +197,7 @@ live:
   cpuLimit: 500m
   cpuRequest: 50m
   memoryRequest: 50Mi
-  image: artifacts.plane.so/makeplane/plane-live
+  image: ghcr.io/start-codex/plane-live
   pullPolicy: Always
   assign_cluster_ip: false
   labels: {}
@@ -212,7 +212,7 @@ api:
   cpuLimit: 500m
   cpuRequest: 50m
   memoryRequest: 50Mi
-  image: artifacts.plane.so/makeplane/plane-backend
+  image: ghcr.io/start-codex/plane-backend
   pullPolicy: Always
   assign_cluster_ip: false
   labels: {}
@@ -227,7 +227,7 @@ worker:
   cpuLimit: 500m
   cpuRequest: 50m
   memoryRequest: 50Mi
-  image: artifacts.plane.so/makeplane/plane-backend
+  image: ghcr.io/start-codex/plane-backend
   pullPolicy: Always
   labels: {}
   annotations: {}
@@ -241,7 +241,7 @@ beatworker:
   cpuLimit: 500m
   cpuRequest: 50m
   memoryRequest: 50Mi
-  image: artifacts.plane.so/makeplane/plane-backend
+  image: ghcr.io/start-codex/plane-backend
   pullPolicy: Always
   labels: {}
   annotations: {}
