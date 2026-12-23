@@ -1,0 +1,86 @@
+name: Publish Helm chart (GHCR OCI)
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - main
+    paths:
+      - "charts/plane-ce/**"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  CHART_OWNER: start-codex
+
+jobs:
+  publish:
+    name: Package and push plane-ce
+    runs-on: ubuntu-24.04
+    # workflow_dispatch lets anyone with write access pick any ref; restrict actual
+    # publishing to main so a dispatch from a stale/unreviewed branch can't push a
+    # chart version built from code that never went through the normal push path.
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Set up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login "${REGISTRY}" -u "${{ github.actor }}" --password-stdin
+
+      - name: Read chart version
+        id: chart
+        run: |
+          version=$(grep -m1 '^version:' charts/plane-ce/Chart.yaml | awk '{print $2}')
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse to overwrite an existing chart version
+        env:
+          CHART_VERSION: ${{ steps.chart.outputs.version }}
+        run: |
+          ref="oci://${REGISTRY}/${CHART_OWNER}/charts/plane-ce"
+          # A bare "output=$(cmd)" assignment still trips bash's errexit (on by
+          # default in a run: step) when cmd exits non-zero, which it always
+          # does for a version that doesn't exist yet, the expected case. The
+          # "&& status=0 || status=$?" form is a command list, exempt from
+          # errexit, so the script reaches the checks below.
+          output=$(helm show chart "$ref" --version "$CHART_VERSION" 2>&1) && status=0 || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "::error::${ref}:${CHART_VERSION} already exists in GHCR — refusing to overwrite a published chart version. Bump version in Chart.yaml."
+            exit 1
+          fi
+          # Fail closed: only treat a confirmed "not found" as "version is free".
+          # GHCR answers an authenticated pull against a package that doesn't
+          # exist yet with 403 "denied" rather than 404 (it never reveals
+          # whether a private package exists) -- the helm registry login step
+          # above already proved this token authenticates, so a denial here
+          # means the plane-ce package itself has never been pushed, i.e. this
+          # is the first publish ever. Any OTHER failure (network, rate
+          # limit...) must still not be read as "doesn't exist yet", or a
+          # transient error would silently let a real chart version get
+          # overwritten.
+          if ! grep -qiE "not found|404|denied: requested access" <<< "$output"; then
+            echo "::error::Could not verify whether ${ref}:${CHART_VERSION} already exists in GHCR (unexpected error below) — failing closed instead of assuming it's free."
+            echo "$output"
+            exit 1
+          fi
+
+      - name: Package chart
+        run: helm package charts/plane-ce --destination /tmp/chart-dist
+
+      - name: Push chart
+        env:
+          CHART_VERSION: ${{ steps.chart.outputs.version }}
+        run: helm push "/tmp/chart-dist/plane-ce-${CHART_VERSION}.tgz" "oci://${REGISTRY}/${CHART_OWNER}/charts"
