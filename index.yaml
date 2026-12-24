@@ -20,4 +20,23 @@ entries:
     urls:
     - https://github.com/start-codex/plane-helm-chart/releases/download/plane-ce-1.9.4-startcodex.1/plane-ce-1.9.4-startcodex.1.tgz
     version: 1.9.4-startcodex.1
-generated: "2026-12-24T04:09:13.941474913Z"
+  - annotations:
+      artifacthub.io/license: AGPL-3.0
+    apiVersion: v2
+    appVersion: v1.0.0
+    created: "2026-12-24T06:46:31.404900853Z"
+    description: start-codex/plane -- Plane (makeplane/plane) plus SSO/OIDC, Gitea/Forgejo
+      integration, Epics, Initiatives and Trigger & Action automations, built from
+      ghcr.io/start-codex images.
+    digest: 85b2149ad3ac21b290c0d75e8b6fd34745a1d6399af4cb728d745eb884fc4344
+    home: https://plane.so
+    icon: https://plane.so/favicon/favicon-32x32.png
+    name: plane-ce
+    sources:
+    - https://github.com/start-codex/plane
+    - https://github.com/makeplane/plane
+    type: application
+    urls:
+    - https://github.com/start-codex/plane-helm-chart/releases/download/plane-ce-1.0.0/plane-ce-1.0.0.tgz
+    version: 1.0.0
+generated: "2026-12-24T06:46:31.404917044Z"
