@@ -1,0 +1,79 @@
+name: Bump plane-ce when our fork publishes a release
+
+# Compara contra las releases de NUESTRO fork (start-codex/plane), no contra
+# makeplane/plane: el chart empaqueta nuestras propias imagenes
+# (ghcr.io/start-codex/plane-*), no las de upstream. Una release en
+# start-codex/plane ya implica que alguien corrio a mano el
+# workflow_dispatch de build-branch.yml con ese release_version (ese gate es
+# deliberado: evita publicar imagenes de un merge de upstream sin revisar) --
+# por eso, a diferencia de una comparacion contra upstream, aca si es seguro
+# armar el bump solo: para cuando existe la release, la imagen ya esta
+# construida y publicada, lo unico que falta es que el chart la referencie.
+#
+# Nunca auto-mergea: sigue siendo un upgrade de aplicacion, con el mismo
+# criterio que el resto de los workflows de deteccion de este tipo.
+
+on:
+  schedule:
+    - cron: '0 9 * * 2' # martes 9:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Comparar planeVersion contra la ultima release de start-codex/plane
+        id: compare
+        run: |
+          set -euo pipefail
+          FILE_VALUES="charts/plane-ce/values.yaml"
+          FILE_CHART="charts/plane-ce/Chart.yaml"
+
+          CURRENT=$(grep '^planeVersion:' "$FILE_VALUES" | awk '{print $2}')
+          LATEST=$(curl -sf https://api.github.com/repos/start-codex/plane/releases/latest | jq -r '.tag_name')
+          [[ "$LATEST" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag inesperado de start-codex/plane: '$LATEST'"; exit 1; }
+
+          echo "Chart planeVersion: $CURRENT -- Fork start-codex/plane: $LATEST"
+          echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+          if [ "$CURRENT" = "$LATEST" ]; then
+            echo "needs_update=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs_update=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bumpear values.yaml y Chart.yaml
+        if: steps.compare.outputs.needs_update == 'true'
+        env:
+          LATEST: ${{ steps.compare.outputs.latest }}
+        run: |
+          set -euo pipefail
+          LATEST_NUM="${LATEST#v}"
+          sed --sandbox -i "s/^planeVersion: .*/planeVersion: ${LATEST}/" charts/plane-ce/values.yaml
+          sed --sandbox -i "s/^appVersion: .*/appVersion: \"${LATEST}\"/" charts/plane-ce/Chart.yaml
+          sed --sandbox -i "s/^version: .*/version: ${LATEST_NUM}/" charts/plane-ce/Chart.yaml
+
+      - name: Abrir PR
+        if: steps.compare.outputs.needs_update == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LATEST: ${{ steps.compare.outputs.latest }}
+          CURRENT: ${{ steps.compare.outputs.current }}
+        run: |
+          set -euo pipefail
+          BRANCH="bump/plane-ce-${LATEST}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add charts/plane-ce/values.yaml charts/plane-ce/Chart.yaml
+          git commit -m "chore(plane-ce): actualizar a ${LATEST}"
+          git push origin "$BRANCH"
+          gh pr create --base main --head "$BRANCH" \
+            --title "chore(plane-ce): actualizar a ${LATEST}" \
+            --body "plane-ce pasa de \`${CURRENT}\` a \`${LATEST}\` (release detectada en start-codex/plane: https://github.com/start-codex/plane/releases/tag/${LATEST}). La imagen ya deberia estar construida y publicada en ghcr.io/start-codex/ -- revisar antes de mergear y correr \`chart-releaser.yml\` (plane-ce) despues de mergear para publicar la version nueva."
