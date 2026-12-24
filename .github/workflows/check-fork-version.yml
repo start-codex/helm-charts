@@ -10,8 +10,11 @@ name: Bump plane-ce when our fork publishes a release
 # armar el bump solo: para cuando existe la release, la imagen ya esta
 # construida y publicada, lo unico que falta es que el chart la referencie.
 #
-# Nunca auto-mergea: sigue siendo un upgrade de aplicacion, con el mismo
-# criterio que el resto de los workflows de deteccion de este tipo.
+# Se auto-mergea (sin checks requeridos en este repo todavia): a diferencia
+# de una comparacion contra un tercero sin revisar, aca el build ya fue una
+# decision humana al dispararlo con ese release_version exacto -- mergear el
+# bump del chart solo propaga esa decision, no aprueba nada nuevo. Sigue
+# faltando correr chart-releaser.yml a mano para publicar.
 
 on:
   schedule:
@@ -76,4 +79,5 @@ jobs:
           git push origin "$BRANCH"
           gh pr create --base main --head "$BRANCH" \
             --title "chore(plane-ce): actualizar a ${LATEST}" \
-            --body "plane-ce pasa de \`${CURRENT}\` a \`${LATEST}\` (release detectada en start-codex/plane: https://github.com/start-codex/plane/releases/tag/${LATEST}). La imagen ya deberia estar construida y publicada en ghcr.io/start-codex/ -- revisar antes de mergear y correr \`chart-releaser.yml\` (plane-ce) despues de mergear para publicar la version nueva."
+            --body "plane-ce pasa de \`${CURRENT}\` a \`${LATEST}\` (release detectada en start-codex/plane: https://github.com/start-codex/plane/releases/tag/${LATEST}). La imagen ya deberia estar construida y publicada en ghcr.io/start-codex/ -- el build ya fue una decision humana (workflow_dispatch manual con ese release_version), asi que este PR se auto-mergea. Falta correr \`chart-releaser.yml\` (plane-ce) despues de mergear para publicar la version nueva."
+          gh pr merge --auto --squash "$BRANCH"
