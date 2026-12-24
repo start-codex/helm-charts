@@ -1,0 +1,5 @@
+# Artifact Hub repository metadata file.
+#
+# repositoryID is assigned by Artifact Hub once this repo is registered there under
+# start-codex's own account -- not set yet, so left out rather than copying upstream's.
+# signKey below is written by .github/workflows/publish-signing-key.yml.
