@@ -3,10 +3,10 @@ name: Publish chart signing key
 # Publishes the PUBLIC half of the key that signs every chart release (chart-releaser.yml,
 # CR_SIGN=true) so users can verify a chart's .prov file:
 #
-#   https://helm.plane.so/pgp-public-key.asc
+#   https://start-codex.github.io/plane-helm-chart/pgp-public-key.asc
 #
 # and records its fingerprint as Artifact Hub's `signKey` in artifacthub-repo.yml. Run it once
-# from master, and again only after the signing key is rotated.
+# from main, and again only after the signing key is rotated.
 #
 # Only the public key leaves the runner. The job checks the exported file is a public key block
 # with no private key material, and that it is the key the published signatures name, before
@@ -20,27 +20,30 @@ permissions:
 
 env:
   GNUPGHOME: ${{ github.workspace }}/.gnupg
-  # The key ID every current chart signature carries (for example
-  # plane-enterprise-3.13.8.tgz.prov). If the secret holds a different key the job fails
-  # instead of publishing a key that verifies nothing.
-  EXPECTED_KEY_ID: 298F46AED2651BAD
+  # Same org-wide signing identity as valkey-helm-chart (see chart-releaser.yml). The key
+  # material comes from the GPG_PRIVATE_KEY/GPG_PASSPHRASE secrets below, not from this name.
+  GPG_KEY_NAME: "cloud@startcodex.com"
+  # Last 16 hex digits of the fingerprint valkey-helm-chart's Chart.yaml already publishes
+  # (artifacthub.io/signKey.fingerprint: 35D9AD8B98D2FB5AF685CABA019335D0A0561140) -- the same
+  # org-wide key, reused here. If the secret holds a different key the job fails instead of
+  # publishing a key that verifies nothing.
+  EXPECTED_KEY_ID: 019335D0A0561140
   PUBLIC_KEY_FILE: pgp-public-key.asc
-  PAGES_URL: https://helm.plane.so
+  PAGES_URL: https://start-codex.github.io/plane-helm-chart
 
 jobs:
   publish:
-    if: github.ref_name == 'master'
+    if: github.ref_name == 'main'
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout gh-pages
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: gh-pages
           path: pages
 
       - name: Export the public key
         env:
-          GPG_KEY_NAME: ${{ secrets.GPG_KEY_NAME }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |

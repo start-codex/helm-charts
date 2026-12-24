@@ -1,12 +1,12 @@
 name: Chart Release
 
 on:
-  workflow_dispatch: 
+  workflow_dispatch:
     inputs:
       plane-ce:
         description: 'Build Plane CE'
         type: boolean
-        default: false
+        default: true
       plane-ee:
         description: 'Build Plane EE'
         type: boolean
@@ -21,7 +21,10 @@ env:
   CR_TOOL_PATH: "${{ github.workspace }}/.cr-tool"
   CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
   GNUPGHOME: ${{ github.workspace }}/.gnupg
-  GPG_KEY_NAME: ${{ secrets.GPG_KEY_NAME }}
+  # Same org-wide signing identity as valkey-helm-chart. Its email, not its key material,
+  # identifies which imported key to sign with -- the key material itself comes from the
+  # GPG_PRIVATE_KEY/GPG_PASSPHRASE secrets below, which this repo must have org-level access to.
+  GPG_KEY_NAME: "cloud@startcodex.com"
   GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
   GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
   TARGET_BRANCH: "${{ github.ref_name }}"
@@ -35,12 +38,13 @@ env:
 jobs:
   # services.docs.version is the default docs release a plane-enterprise install gets when it
   # turns docs on. Refuse to release a chart whose default was never published.
+  # Kept for upstream parity even though this fork doesn't currently release plane-enterprise.
   docs-image:
     if: ${{ github.event.inputs.plane-ee == 'true' }}
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Check the default docs image
         run: |
@@ -61,7 +65,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -71,14 +75,14 @@ jobs:
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
 
       - name: Install Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@bf6a7d304bc2fdb57e0331155b7ebf2c504acf0a # v4
 
       - name: Prepare GPG key #this step is for using exported keys and make your github runner
         env:
           CR_PASSPHRASE_FILE: ${{env.GNUPGHOME}}/gpg-passphrase
         run: |
           gpg --version
-          
+
           mkdir -p ${{env.GNUPGHOME}}
           chmod 700 ${{env.GNUPGHOME}}
 
@@ -89,7 +93,7 @@ jobs:
           echo "no-autostart" >> ${{env.GNUPGHOME}}/gpg-agent.conf
           echo "allow-loopback-pinentry" >> ${{env.GNUPGHOME}}/gpg-agent.conf
           echo "${{env.GPG_PASSPHRASE}}" > ${{env.CR_PASSPHRASE_FILE}}
-          
+
           # Import the GPG key
           echo "${{ env.GPG_PRIVATE_KEY }}" | gpg --batch --yes --pinentry-mode loopback --passphrase ${{ env.GPG_PASSPHRASE }} --import
 
@@ -112,7 +116,7 @@ jobs:
           fi
 
       - name: Rename Chart
-        if: github.ref_name != 'master'
+        if: github.ref_name != 'main'
         run: |
           flatBranchName=$(echo "${{ env.TARGET_BRANCH }}" | sed 's/\//\-/g')
           if [ "${{ github.event.inputs.plane-ce }}" = "true" ]; then
@@ -145,7 +149,7 @@ jobs:
           done
 
       - name: Release Charts
-        uses: makeplane/chart-releaser-action@v1.7.0-plane.1
+        uses: makeplane/chart-releaser-action@0f2927f90ceb09b8bf32f15f811d48dec0cf1f47 # v1.7.0-plane.1
         with:
           charts_dir: charts
           config: cr.yaml
@@ -160,55 +164,3 @@ jobs:
           CR_KEYRING: ${{env.GNUPGHOME}}/secring.gpg
           CR_PASSPHRASE_FILE: ${{env.GNUPGHOME}}/gpg-passphrase
           CR_SIGN: true
-
-  publish:
-    if: ${{ !failure() && !cancelled() && needs.setup.result == 'success' && github.ref_name == 'master' }}
-    needs: setup
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          path: code
-
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          ref: gh-pages
-          path: pages
-
-      - name: Configure Git
-        working-directory: pages
-        run: |
-          git config user.name "$GITHUB_ACTOR"
-          git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
-
-      - name: Copy Readme
-        run: |
-          if [ "${{ github.event.inputs.plane-ce }}" = "true" ]; then
-            cp code/charts/plane-ce/README.md pages/content/plane-ce.md
-          fi
-          if [ "${{ github.event.inputs.plane-ee }}" = "true" ]; then
-            cp code/charts/plane-enterprise/README.md pages/content/plane-ee.md
-          fi
-          if [ "${{ github.event.inputs.plane-mcp-server }}" = "true" ]; then
-            cp code/charts/plane-mcp-server/README.md pages/content/plane-mcp-server.md
-          fi
-
-      - name: Publish pages
-        working-directory: pages
-        run: |
-          git add .
-          if git diff-index --quiet HEAD --; then
-            echo "No changes to commit"
-          else
-            # Commit and push the changes
-            git commit -m "Updated READMEs"
-            git push
-          fi
-  
-
