@@ -27,7 +27,7 @@
 1. Add Helm Repo
 
    ```bash
-   helm repo add makeplane https://helm.plane.so/
+   helm repo add plane https://start-codex.github.io/plane-helm-chart/
    ```
 
 1. Set-up and customization
@@ -41,7 +41,7 @@
      Continue to be on the same Terminal window as you have so far, copy the code below, and paste it on your Terminal screen.
 
      ```bash
-       helm upgrade --install plane-app makeplane/plane-ce \
+       helm upgrade --install plane-app plane/plane-ce \
            --create-namespace \
            --namespace plane-ce \
            --set planeVersion=v1.5.1 \
@@ -72,7 +72,7 @@
      For more control over your set-up, run the script below to download the `values.yaml` file and and edit using any editor like Vim or Nano.
 
      ```bash
-     helm  show values makeplane/plane-ce > values.yaml
+     helm  show values plane/plane-ce > values.yaml
      vi values.yaml
      ```
 
@@ -81,7 +81,7 @@
      After saving the `values.yaml` file, continue to be on the same Terminal window as on the previous steps, copy the code below, and paste it on your Terminal screen.
 
      ```bash
-     helm upgrade --install plane-app makeplane/plane-ce \
+     helm upgrade --install plane-app plane/plane-ce \
          --create-namespace \
          --namespace plane-ce \
          -f values.yaml \
@@ -115,7 +115,7 @@ The default value is `"traefik"`. If you previously relied on the implicit defau
 3. **Run `helm upgrade`**:
 
    ```bash
-   helm upgrade plane-app makeplane/plane-ce \
+   helm upgrade plane-app plane/plane-ce \
      --namespace plane-ce \
      -f values.yaml \
      --wait

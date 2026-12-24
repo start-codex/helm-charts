@@ -1,6 +1,8 @@
-# Plane Helm Charts
+# Plane Helm Charts (start-codex fork)
 
-This repository contains the official Helm charts for deploying Plane on Kubernetes. The charts are maintained by the Plane team and are intended to provide a consistent, production-ready installation experience across common Kubernetes environments.
+Forked from [makeplane/helm-charts](https://github.com/makeplane/helm-charts) to deploy [start-codex/plane](https://github.com/start-codex/plane) -- Plane plus SSO/OIDC, Gitea/Forgejo integration, Epics, Initiatives and Trigger & Action automations -- instead of upstream Plane. `charts/plane-ce/values.yaml` points its images at `ghcr.io/start-codex/*`.
+
+This repository contains Helm charts for deploying Plane on Kubernetes, configurable via `values.yaml` and following standard Helm conventions to support repeatable upgrades, rollbacks, and environment-specific customization. For deployment prerequisites, configuration options, and installation/upgrade instructions, refer to the chart-specific documentation linked below.
 
 Each chart includes defaults, is configurable via `values.yaml`, and follows standard Helm conventions to support repeatable upgrades, rollbacks, and environment-specific customization. For deployment prerequisites, configuration options, and installation/upgrade instructions, refer to the chart-specific documentation linked below.
 
@@ -28,20 +30,20 @@ Choose the edition you want to deploy and follow the instructions in the corresp
 
 ## Verifying a chart
 
-Every chart release is signed, and its provenance file (`.prov`) is published next to the chart
-archive. The signing key's public half is at https://helm.plane.so/pgp-public-key.asc, and its
-fingerprint is listed on the charts' Artifact Hub pages.
+Every chart release is signed with the same org-wide key as [valkey-helm-chart](https://github.com/start-codex/valkey-helm-chart), and its provenance file (`.prov`) is published next to the chart
+archive. The signing key's public half is at https://start-codex.github.io/plane-helm-chart/pgp-public-key.asc, and its
+fingerprint is listed on the chart's Artifact Hub page.
 
 ```bash
-helm repo add plane https://helm.plane.so/
-helm pull plane/plane-enterprise --version <version> --prov   # the .tgz and its .tgz.prov
+helm repo add plane https://start-codex.github.io/plane-helm-chart/
+helm pull plane/plane-ce --version <version> --prov   # the .tgz and its .tgz.prov
 
-curl -sO https://helm.plane.so/pgp-public-key.asc
+curl -sO https://start-codex.github.io/plane-helm-chart/pgp-public-key.asc
 gpg --import pgp-public-key.asc
-gpg --fingerprint 298F46AED2651BAD        # compare with the fingerprint on Artifact Hub
-gpg --export 298F46AED2651BAD > plane-pubring.gpg
+gpg --fingerprint 019335D0A0561140          # compare with the fingerprint on Artifact Hub
+gpg --export 019335D0A0561140 > plane-pubring.gpg
 
-helm verify plane-enterprise-<version>.tgz --keyring plane-pubring.gpg
+helm verify plane-ce-<version>.tgz --keyring plane-pubring.gpg
 ```
 
 `helm verify` checks the signature on the `.prov` file and that the archive's SHA-256 matches the
