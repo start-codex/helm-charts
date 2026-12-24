@@ -59,19 +59,32 @@ jobs:
           fi
 
           # La release en start-codex/plane es una decision humana, pero no prueba
-          # por si sola que el build asociado realmente termino y publico la
-          # imagen (pudo taguearse a mano, o el build pudo fallar). Verificar que
-          # la imagen exista en ghcr.io antes de confiar en el bump.
-          GHCR_TOKEN=$(curl -sf "https://ghcr.io/token?scope=repository:start-codex/plane-api:pull" | jq -r '.token')
-          IMAGE_STATUS=$(curl -s -o /dev/null -w '%{http_code}' \
-            -H "Authorization: Bearer ${GHCR_TOKEN}" \
-            -H "Accept: application/vnd.oci.image.index.v1+json" \
-            "https://ghcr.io/v2/start-codex/plane-api/manifests/${LATEST}")
-          if [ "$IMAGE_STATUS" != "200" ]; then
-            echo "::warning::ghcr.io/start-codex/plane-api:${LATEST} no existe todavia (HTTP $IMAGE_STATUS) -- la release existe pero el build no parece haber publicado la imagen. No se bumpea."
-            echo "needs_update=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          # por si sola que el build asociado realmente termino y publico TODAS
+          # las imagenes (pudo taguearse a mano, o el build pudo fallar para
+          # alguna). Verificar cada imagen que el chart realmente despliega --
+          # derivada de charts/plane-ce/values.yaml, no de una lista a mano, para
+          # que este chequeo no se desactualice si el chart agrega o saca un
+          # workload. (plane-proxy queda afuera a proposito: no es parte de este
+          # chart, infra/cluster/plane/proxy.yaml lo versiona por su cuenta.)
+          mapfile -t IMAGES < <(grep -oE '^\s*image: ghcr\.io/start-codex/[a-z-]+' charts/plane-ce/values.yaml | awk '{print $NF}' | sort -u)
+          if [ "${#IMAGES[@]}" -eq 0 ]; then
+            echo "::error::no se encontro ninguna imagen ghcr.io/start-codex/* en charts/plane-ce/values.yaml"
+            exit 1
           fi
+          ACCEPT="application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json"
+          for IMAGE in "${IMAGES[@]}"; do
+            REPO="${IMAGE#ghcr.io/}"
+            GHCR_TOKEN=$(curl -sf "https://ghcr.io/token?scope=repository:${REPO}:pull" | jq -r '.token')
+            IMAGE_STATUS=$(curl -s -o /dev/null -w '%{http_code}' \
+              -H "Authorization: Bearer ${GHCR_TOKEN}" \
+              -H "Accept: ${ACCEPT}" \
+              "https://ghcr.io/v2/${REPO}/manifests/${LATEST}")
+            if [ "$IMAGE_STATUS" != "200" ]; then
+              echo "::warning::${IMAGE}:${LATEST} no existe todavia (HTTP $IMAGE_STATUS) -- la release existe pero el build no parece haber publicado todas las imagenes. No se bumpea."
+              echo "needs_update=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
 
           echo "needs_update=true" >> "$GITHUB_OUTPUT"
 
