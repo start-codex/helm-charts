@@ -3,3 +3,6 @@
 # repositoryID is assigned by Artifact Hub once this repo is registered there under
 # start-codex's own account -- not set yet, so left out rather than copying upstream's.
 # signKey below is written by .github/workflows/publish-signing-key.yml.
+signKey:
+  fingerprint: 35D9AD8B98D2FB5AF685CABA019335D0A0561140
+  url: https://start-codex.github.io/plane-helm-chart/pgp-public-key.asc
