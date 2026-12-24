@@ -13,8 +13,11 @@ name: Bump plane-ce when our fork publishes a release
 # Se auto-mergea (sin checks requeridos en este repo todavia): a diferencia
 # de una comparacion contra un tercero sin revisar, aca el build ya fue una
 # decision humana al dispararlo con ese release_version exacto -- mergear el
-# bump del chart solo propaga esa decision, no aprueba nada nuevo. Sigue
-# faltando correr chart-releaser.yml a mano para publicar.
+# bump del chart solo propaga esa decision, no aprueba nada nuevo. Antes de
+# confiar en eso, el job verifica que LATEST sea estrictamente mas nuevo que
+# CURRENT (nunca revierte) y que la imagen ya exista en ghcr.io (una release
+# taggeada a mano sin build real, o un build fallido, no dispara el bump).
+# Sigue faltando correr chart-releaser.yml a mano para publicar.
 
 on:
   schedule:
@@ -36,20 +39,41 @@ jobs:
         run: |
           set -euo pipefail
           FILE_VALUES="charts/plane-ce/values.yaml"
-          FILE_CHART="charts/plane-ce/Chart.yaml"
 
           CURRENT=$(grep '^planeVersion:' "$FILE_VALUES" | awk '{print $2}')
           LATEST=$(curl -sf https://api.github.com/repos/start-codex/plane/releases/latest | jq -r '.tag_name')
           [[ "$LATEST" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag inesperado de start-codex/plane: '$LATEST'"; exit 1; }
+          [[ "$CURRENT" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::planeVersion actual con formato inesperado: '$CURRENT'"; exit 1; }
 
           echo "Chart planeVersion: $CURRENT -- Fork start-codex/plane: $LATEST"
           echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
           echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
-          if [ "$CURRENT" = "$LATEST" ]; then
+
+          # No basta con "distinto": si CURRENT fuera mas nuevo que LATEST (chart
+          # adelantado, o una release borrada/retageada en el fork) esto no debe
+          # auto-mergear una reversion. Exigir que LATEST sea estrictamente mayor.
+          HIGHEST=$(printf '%s\n%s\n' "${CURRENT#v}" "${LATEST#v}" | sort -V | tail -1)
+          if [ "$CURRENT" = "$LATEST" ] || [ "$HIGHEST" != "${LATEST#v}" ]; then
             echo "needs_update=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "needs_update=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+
+          # La release en start-codex/plane es una decision humana, pero no prueba
+          # por si sola que el build asociado realmente termino y publico la
+          # imagen (pudo taguearse a mano, o el build pudo fallar). Verificar que
+          # la imagen exista en ghcr.io antes de confiar en el bump.
+          GHCR_TOKEN=$(curl -sf "https://ghcr.io/token?scope=repository:start-codex/plane-api:pull" | jq -r '.token')
+          IMAGE_STATUS=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer ${GHCR_TOKEN}" \
+            -H "Accept: application/vnd.oci.image.index.v1+json" \
+            "https://ghcr.io/v2/start-codex/plane-api/manifests/${LATEST}")
+          if [ "$IMAGE_STATUS" != "200" ]; then
+            echo "::warning::ghcr.io/start-codex/plane-api:${LATEST} no existe todavia (HTTP $IMAGE_STATUS) -- la release existe pero el build no parece haber publicado la imagen. No se bumpea."
+            echo "needs_update=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "needs_update=true" >> "$GITHUB_OUTPUT"
 
       - name: Bumpear values.yaml y Chart.yaml
         if: steps.compare.outputs.needs_update == 'true'
