@@ -94,12 +94,13 @@ jobs:
           echo "allow-loopback-pinentry" >> ${{env.GNUPGHOME}}/gpg-agent.conf
           echo "$GPG_PASSPHRASE" > ${{env.CR_PASSPHRASE_FILE}}
 
-          # Import the GPG key. Read via the job-level env var ($GPG_PRIVATE_KEY, set at
-          # runtime by the shell) instead of ${{ env.GPG_PRIVATE_KEY }} (spliced as literal
-          # text into the script source before bash parses it): a multi-line key value can
-          # contain a character that breaks out of the surrounding quotes once substituted
-          # that way, turning part of the key into a shell command. Same pattern already
-          # used safely in publish-signing-key.yml.
+          # Import the GPG key. Read via the job-level env var at runtime ($GPG_PRIVATE_KEY)
+          # instead of the workflow-expression form (env dot GPG_PRIVATE_KEY in double
+          # braces), which GitHub Actions substitutes as literal text into the run: script
+          # -- including inside a bash comment line like this one -- before bash ever
+          # parses it. A multi-line key value can contain a character that breaks out of
+          # the surrounding quotes once substituted that way, turning part of the key into
+          # a shell command. Same pattern already used safely in publish-signing-key.yml.
           printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" --import
 
           # Re-create keyring in legacy format for Helm compatibility
