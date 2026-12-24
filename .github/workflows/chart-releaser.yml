@@ -92,14 +92,19 @@ jobs:
           echo "no-tty" >> ${{env.GNUPGHOME}}/gpg.conf
           echo "no-autostart" >> ${{env.GNUPGHOME}}/gpg-agent.conf
           echo "allow-loopback-pinentry" >> ${{env.GNUPGHOME}}/gpg-agent.conf
-          echo "${{env.GPG_PASSPHRASE}}" > ${{env.CR_PASSPHRASE_FILE}}
+          echo "$GPG_PASSPHRASE" > ${{env.CR_PASSPHRASE_FILE}}
 
-          # Import the GPG key
-          echo "${{ env.GPG_PRIVATE_KEY }}" | gpg --batch --yes --pinentry-mode loopback --passphrase ${{ env.GPG_PASSPHRASE }} --import
+          # Import the GPG key. Read via the job-level env var ($GPG_PRIVATE_KEY, set at
+          # runtime by the shell) instead of ${{ env.GPG_PRIVATE_KEY }} (spliced as literal
+          # text into the script source before bash parses it): a multi-line key value can
+          # contain a character that breaks out of the surrounding quotes once substituted
+          # that way, turning part of the key into a shell command. Same pattern already
+          # used safely in publish-signing-key.yml.
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" --import
 
           # Re-create keyring in legacy format for Helm compatibility
-          gpg --export-secret-keys --passphrase ${{env.GPG_PASSPHRASE}} > ${{env.GNUPGHOME}}/secring.gpg
-          gpg --export --passphrase ${{env.GPG_PASSPHRASE}} > ${{env.GNUPGHOME}}/pubring.gpg
+          gpg --export-secret-keys --passphrase "$GPG_PASSPHRASE" > ${{env.GNUPGHOME}}/secring.gpg
+          gpg --export --passphrase "$GPG_PASSPHRASE" > ${{env.GNUPGHOME}}/pubring.gpg
 
           chmod 400 ${{env.GNUPGHOME}}/secring.gpg
 
