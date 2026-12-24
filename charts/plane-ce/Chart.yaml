@@ -1,16 +1,17 @@
 apiVersion: v2
 
 name: plane-ce
-description: Meet Plane. An open-source software development tool to manage issues, sprints, and product roadmaps with peace of mind.
+description: start-codex/plane -- Plane (makeplane/plane) plus SSO/OIDC, Gitea/Forgejo integration, Epics, Initiatives and Trigger & Action automations, built from ghcr.io/start-codex images.
 
 type: application
 
-version: 1.9.4
-appVersion: "1.5.1"
+version: 1.9.4-startcodex.1
+appVersion: "v1.0.0"
 
 home: https://plane.so
 icon: https://plane.so/favicon/favicon-32x32.png
 sources:
+- https://github.com/start-codex/plane
 - https://github.com/makeplane/plane
 
 annotations:
